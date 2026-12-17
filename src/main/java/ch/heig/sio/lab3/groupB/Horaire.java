@@ -1,4 +1,4 @@
-package ch.heig.sio.lab3.groupX;
+package ch.heig.sio.lab3.groupB;
 
 import com.google.ortools.Loader;
 import com.google.ortools.linearsolver.*;
