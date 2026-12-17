@@ -67,55 +67,49 @@ public class Horaire {
             }
         }
 
-        // Ajout des contraintes todo optimizer le nombre de boucles
-        // leçon placée uniquement une fois c1
+        // Ajout des contraintes
+        // leçon placée uniquement une fois c1 + leçon doit se terminer au plus tard à la dernière période de la journée c2
         for (Lecon lecon : lecons) {
             MPConstraint c1 = solver.makeConstraint(0, 1, "c1_"+ lecon.lecon_nom()); // idealement ça serait toujours 1
+            MPConstraint c2 = solver.makeConstraint(0, 0, "c2_"+ lecon.lecon_nom()); // pas de cours en fin de journée
             for (int periode = 0; periode < N_PERIODES; periode++) {
                 MPVariable var = xVars.get(getVarName(lecon,periode));
                 c1.setCoefficient(var, 1);
-            }
-        }
-
-        // leçon doit se terminer au plus tard à la dernière période de la journée c3
-        for (Lecon lecon : lecons) {
-            MPConstraint c2 = solver.makeConstraint(0, 0, "c3_"+ lecon.lecon_nom());
-            for (int periode = 0; periode < N_PERIODES; periode++) {
                 if ((10 - (periode % 10)) >= lecon.duree()) continue;
-                MPVariable var = xVars.get(getVarName(lecon,periode));
                 c2.setCoefficient(var, 1);
             }
         }
-        // Un groupe ne peut pas suivre deux leçons au même moment c4
+
+        // Un groupe ne peut pas suivre deux leçons au même moment c3
         for (Groupe groupe : groupes) {
             for (int periode = 0; periode < N_PERIODES; periode++){
-                MPConstraint c4 = solver.makeConstraint(0, 1, "c4_" + groupe.nom() + "_" + periode);
+                MPConstraint c3 = solver.makeConstraint(0, 1, "c3_" + groupe.nom() + "_" + periode);
                 for (Lecon lecon : lecons){
                     if (!groupe.lecons().contains(lecon.lecon_nom())) continue; // saute les leçons que le groupe n'a pas
                     for (int duree = 0; duree < lecon.duree();duree++) {
                         if (periode-duree < 0) continue;
                         MPVariable var = xVars.get(getVarName(lecon, periode-duree));
-                        c4.setCoefficient(var, 1);
+                        c3.setCoefficient(var, 1);
                     }
                 }
             }
         }
 
-        // Un enseignant ne peut pas donner deux leçons au même moment et ni ses périodes d’indisponibilité c5
+        // Un enseignant ne peut pas donner deux leçons au même moment et ni ses périodes d’indisponibilité c4
         for (Prof prof : profs) {
             for (int periode = 0; periode < N_PERIODES; periode++){
-                MPConstraint c5;
+                MPConstraint c4;
                 if (prof.indisponible().contains(periode)){
-                    c5 = solver.makeConstraint(0, 0, "c5_" + prof.prof_nom() + "_" + periode);
+                    c4 = solver.makeConstraint(0, 0, "c4_" + prof.prof_nom() + "_" + periode);
                 } else {
-                    c5 = solver.makeConstraint(0, 1, "c5_" + prof.prof_nom() + "_" + periode);
+                    c4 = solver.makeConstraint(0, 1, "c4_" + prof.prof_nom() + "_" + periode);
                 }
                 for (Lecon lecon : lecons){
                     if (!lecon.profs().contains(prof.prof_nom())) continue; // saute les leçons que le prof n'a pas
                     for (int duree = 0; duree < lecon.duree();duree++){
                         if (periode-duree < 0) continue;
                         MPVariable var = xVars.get(getVarName(lecon,periode-duree));
-                        c5.setCoefficient(var, 1);
+                        c4.setCoefficient(var, 1);
                     }
 
                 }
@@ -127,8 +121,12 @@ public class Horaire {
         MPObjective obj = solver.objective();
         for(Lecon lecon : lecons){
             for (int periode = 0; periode < N_PERIODES; periode++) {
-                String nom = getVarName(lecon, periode);
-                xVars.put(nom, solver.makeBoolVar(nom));
+                MPVariable var = xVars.get(getVarName(lecon,periode));
+                int coefficient = 0;
+                for (int i = 0; i < lecon.duree(); i++){
+                    coefficient += periode + i % 10;
+                }
+                obj.setCoefficient(var, coefficient);
             }
         }
         obj.setMaximization();
@@ -139,6 +137,16 @@ public class Horaire {
         System.out.println("Solving with " + solver.solverVersion());
 
         // Optimisation
+        MPSolver.ResultStatus status = solver.solve();
+        // pour debug
+        for (Lecon lecon : lecons) {
+            for (int periode = 0; periode < N_PERIODES; periode++) {
+                MPVariable var = xVars.get(getVarName(lecon, periode));
+                if (var.solutionValue() == 1) {
+                    System.out.println(lecon.lecon_nom() + "en periode " + periode);
+                }
+            }
+        }
 
         // Stockage, affichage et exportation de la solution
         //afficher_horaire();
