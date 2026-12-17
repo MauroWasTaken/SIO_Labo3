@@ -124,7 +124,7 @@ public class Horaire {
                 MPVariable var = xVars.get(getVarName(lecon,periode));
                 int coefficient = 0;
                 for (int i = 0; i < lecon.duree(); i++){
-                    coefficient += periode + i % 10;
+                    coefficient += (periode + i) % 10;
                 }
                 obj.setCoefficient(var, coefficient);
             }
